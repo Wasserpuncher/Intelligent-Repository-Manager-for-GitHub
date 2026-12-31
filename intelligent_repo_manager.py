@@ -40,15 +40,26 @@ def categorize_repos(repos):
     for repo in repos:
         repo_texts.append(preprocess_text(fetch_repo_content(repo)))
     
+    if not repo_texts:
+        return []
+
     # Vectorize the text data
     vectorizer = TfidfVectorizer(max_features=1000)
-    X = vectorizer.fit_transform(repo_texts)
+    try:
+        X = vectorizer.fit_transform(repo_texts)
+    except ValueError as exc:
+        if "empty vocabulary" not in str(exc):
+            raise
+        return []
     
     # Cluster the repositories
-    num_clusters = 5
+    num_clusters = min(5, X.shape[0])
     km = KMeans(n_clusters=num_clusters)
     km.fit(X)
     
+    if min(X.shape) < 2:
+        return km.labels_
+
     # Visualize the clusters
     pca = PCA(n_components=2)
     scatter_plot_points = pca.fit_transform(X.toarray())
